@@ -1,0 +1,9 @@
+rules_version='2';
+service cloud.firestore{match /databases/{d}/documents{
+ function user(){return request.auth!=null;}
+ function owner(){return user()&&request.auth.token.email in ['essam@shop.com'];}
+ match /stock/{i}{allow read:if user();allow create,delete:if owner();allow update:if owner()||request.resource.data.diff(resource.data).affectedKeys().hasOnly(['qty']);}
+ match /customers/{i}{allow read,create:if user();allow update,delete:if owner()||request.resource.data.diff(resource.data).affectedKeys().hasOnly(['oil','size','date','km','filter']);}
+ match /services/{i}{allow read,create:if user();allow update,delete:if owner();}
+ match /debts/{i}{allow read,update,delete:if owner();allow create:if user()&&request.resource.data.t=='debt';}
+}}

@@ -15,7 +15,7 @@ small,.e{color:#5d6b78}.e{text-align:center;padding:20px}
 .sheet{background:#fff;width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px}
 label{display:block;margin-top:10px;font-size:14px;color:#33414e}.ck,.seg label{display:flex;gap:8px;align-items:center}.ck input,.seg input{width:auto;margin:0}
 .seg{display:flex;flex-direction:column;gap:6px;margin-top:10px}
-.sheet>button{width:100%;margin-top:12px}.two{display:flex;gap:8px;margin-top:12px}.two button{flex:1}
+.sheet>button{width:100%;margin-top:12px}.sheet>.x{position:sticky;top:-16px;margin:-16px 0 8px;width:auto;display:block;background:#eef1f4;font-weight:700;z-index:2}.two{display:flex;gap:8px;margin-top:12px}.two button{flex:1}
 .row{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #e3e8ed}.tot{background:#eef1f4;padding:12px;border-radius:12px;margin:8px 0;font-weight:700}
 .login{max-width:340px;margin:18vh auto;padding:16px}.login button{width:100%;margin-top:14px}h3{margin:10px 0 6px}
 </style></head><body>
@@ -37,7 +37,7 @@ const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOStr
 const bal=id=>S.debts.filter(d=>d.cid==id).reduce((a,d)=>a+(d.t=="debt"?1:-1)*d.amt,0);
 const f=(id,l,v,t)=>`<label>${l}<input id="${id}" type="${t||"text"}" value="${E(v)}"></label>`;
 const rv=n=>document.querySelector(`input[name=${n}]:checked`).value;
-function M(h,re){$("m").innerHTML=`<div class="sheet">${h}</div>`;$("m").className="open";RE=re||null}
+function M(h,re){$("m").innerHTML=`<div class="sheet"><button class="x" onclick="X()">✕ إغلاق</button>${h}</div>`;$("m").className="open";RE=re||null}
 function X(){$("m").className="";RE=null}
 function loginUI(){app.innerHTML=`<div class="login"><h2>🛢️ خدمات التساهل</h2>${f("em","الإيميل","","email")}${f("pw","كلمة السر","","password")}<button class="pri" onclick="login()">دخول</button></div>`}
 function login(){auth.signInWithEmailAndPassword($("em").value.trim(),$("pw").value).catch(()=>alert("الإيميل أو كلمة السر غلط"))}
@@ -47,8 +47,8 @@ auth.onAuthStateChanged(u=>{S.user=u;if(!u){un.forEach(x=>x());un=[];loginUI();r
 function shell(){app.innerHTML=`<header><b>🛢️ خدمات التساهل</b><span>${S.owner?"صاحب الورشة":"عامل"} · <a onclick="auth.signOut()">خروج</a></span></header><nav id="nav"></nav><div class="bar"><input id="q" placeholder="بحث بالاسم أو رقم السيارة..." oninput="S.q=this.value;L()"><button id="add" onclick="addBtn()">+ إضافة</button></div><main id="list"></main>`;T();L()}
 function T(){const low=S.stock.filter(x=>x.qty<=(x.min??5)).length,t=[["cust","👥 الزبائن"],["stock","📦 المخزن"+(low?` <i class="b">${low}</i>`:"")]];if(S.owner)t.push(["debts","💰 الديون"]);
 $("nav").innerHTML=t.map(([k,n])=>`<button class="${S.tab==k?"on":""}" onclick="S.tab='${k}';S.q='';$('q').value='';T();L()">${n}</button>`).join("")}
-function addBtn(){S.tab=="cust"?custForm():stockForm()}
-function L(){const t=S.q.trim().toLowerCase(),l=$("list");$("add").style.display=(S.tab=="debts"||(S.tab=="stock"&&!S.owner))?"none":"";
+function addBtn(){S.tab=="cust"?custForm():S.tab=="debts"?debtNew():stockForm()}
+function L(){const t=S.q.trim().toLowerCase(),l=$("list");$("add").style.display=(S.tab=="stock"&&!S.owner)?"none":"";$("add").textContent=S.tab=="debts"?"+ دين جديد":"+ إضافة";
 const hit=c=>!t||[c.name,c.plate,c.phone,c.car].join(" ").toLowerCase().includes(t);
 if(S.tab=="cust"){const a=S.cust.filter(hit).sort((x,y)=>(x.name||"").localeCompare(y.name||"","ar"));
 l.innerHTML=a.map(c=>`<div class="card" onclick="custView('${c.id}')"><b>${E(c.name)} ${c.stopped?'<i class="b">حساب متوقف</i>':""}</b><small>${E(c.car)} · ${E(c.plate)}</small><small>آخر تبديل: ${E(c.date||"-")} · ${E(c.km||"-")} كم</small>${S.owner&&bal(c.id)>0?`<em>عليه ${N(bal(c.id))}</em>`:""}</div>`).join("")||'<p class="e">لا يوجد زبائن، اضغط + إضافة</p>'}
@@ -80,8 +80,15 @@ function debtView(id){const c=S.cust.find(x=>x.id==id);if(!c)return X();const es
 M(`<h3>${E(c.name)}</h3><div class="tot">الحساب: ${N(bal(id))} · ${c.stopped?"متوقف":"شغال"}</div>`+(es.map(d=>`<div class="row"><span>${d.t=="debt"?"دين":"تسديد"}: ${E(d.note||"")}<br><small>${d.date}</small></span><b class="${d.t=="debt"?"low":"ok"}">${N(d.amt)}</b></div>`).join("")||'<p class="e">لا توجد حركات</p>')+f("dn","الاسم أو المادة","")+f("da","المبلغ","","number")+`<div class="two"><button onclick="addD('${id}','debt')">+ دين</button><button onclick="addD('${id}','pay')">تسديد</button></div><button onclick="col('customers').doc('${id}').update({stopped:${!c.stopped}})">${c.stopped?"فتح الحساب":"إيقاف الحساب"}</button>`,()=>debtView(id))}
 function addD(id,t){const a=+$("da").value,c=S.cust.find(x=>x.id==id);if(!(a>0))return alert("اكتب المبلغ");if(t=="debt"&&c.stopped)return alert("الحساب متوقف، افتحه أولاً");
 col("debts").add({cid:id,cname:c.name,t,amt:a,note:$("dn").value.trim()||(t=="pay"?"تسديد":"دين"),date:today(),ts:Date.now()}).catch(e=>alert(e.message))}
+function debtNew(){M(`<h3>دين جديد</h3><label>اسم الزبون<input id="dc" list="dl" placeholder="اكتب أو اختر"></label><datalist id="dl">${S.cust.map(c=>`<option value="${E(c.name)}">`).join("")}</datalist>`+f("dn","التفاصيل (المادة أو الخدمة)","")+f("da","المبلغ (دينار)","","number")+`<button class="pri" onclick="saveDebtNew()">إضافة الدين</button>`)}
+function saveDebtNew(){const n=$("dc").value.trim(),a=+$("da").value,note=$("dn").value.trim()||"دين",ts=Date.now();if(!n)return alert("اكتب اسم الزبون");if(!(a>0))return alert("اكتب المبلغ");
+const go=id=>col("debts").add({cid:id,cname:n,t:"debt",amt:a,note,date:today(),ts}).catch(e=>alert(e.message)),c=S.cust.find(x=>x.name==n);
+if(c){if(c.stopped)return alert("حسابه متوقف، افتحه أولاً");go(c.id);return debtView(c.id)}
+if(!confirm("هذا الاسم غير موجود. تضيفه كزبون جديد؟"))return;
+const r=col("customers").doc();r.set({name:n,phone:"",plate:"",car:"",oil:"",size:"",lw:0,lo:0,date:"",km:0,filter:false,credit:true,stopped:false}).catch(e=>alert(e.message));go(r.id);X()}
 function stockForm(id){const x=S.stock.find(s=>s.id==id)||{type:"oil"},op=(v,n)=>`<option value="${v}" ${x.type==v?"selected":""}>${n}</option>`;
 M(`<h3>${id?"تعديل صنف":"صنف جديد"}</h3><label>النوع<select id="st">${op("oil","زيت")+op("filter","فلتر")+op("cool","مياه راديتر")}</select></label>`+f("sn","الاسم (مثال Castrol 5W-30)",x.name)+f("sq","الكمية (لتر أو حبة)",x.qty,"number")+f("sm","تنبيه عند أقل من",x.min??5,"number")+`<button class="pri" onclick="saveStock('${id||""}')">حفظ</button>`+(id?`<button class="del" onclick="if(confirm('حذف الصنف؟')){col('stock').doc('${id}').delete();X()}">حذف</button>`:""))}
 function saveStock(id){const n=$("sn").value.trim();if(!n)return alert("اكتب الاسم");const d={type:$("st").value,name:n,qty:+$("sq").value||0,min:+$("sm").value||0};(id?col("stock").doc(id).update(d):col("stock").add(d)).catch(e=>alert(e.message));X()}
+document.addEventListener("keydown",e=>e.key=="Escape"&&X());
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
 </script></body></html>

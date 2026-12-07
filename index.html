@@ -91,7 +91,20 @@ if(c){if(c.stopped)return alert("حسابه متوقف، افتحه أولاً")
 if(!confirm("هذا الاسم غير موجود. تضيفه كزبون جديد؟"))return;
 const r=col("customers").doc();r.set({name:n,phone:"",plate:"",car:"",oil:"",size:"",lw:0,lo:0,date:"",km:0,filter:false,credit:true,stopped:false}).catch(e=>alert(e.message));go(r.id);X()}
 function invView(id){const i=S.inv.find(x=>x.id==id);if(!i)return X();
-M(`<div id="pr"><h3 style="text-align:center">🛢️ خدمات التساهل</h3><div class="row"><small>رقم الفاتورة</small><span>${E(i.no)}</span></div><div class="row"><small>التاريخ</small><span>${i.date}</span></div><div class="row"><small>الزبون</small><b>${E(i.cname)}</b></div>`+i.items.map(x=>`<div class="row"><span>${E(x.n)}</span><span>${x.p?N(x.p):""}</span></div>`).join("")+`<div class="tot">الإجمالي: ${N(i.total)}</div><div class="row"><small>الحالة</small><b class="${i.paid?"ok":"low"}">${i.paid?"مدفوعة":"دين"}</b></div></div><div class="two"><button onclick="shareInv('${id}')">📤 مشاركة</button><button onclick="window.print()">🖨 طباعة</button></div>`)}
+M(`<div id="pr"><h3 style="text-align:center">🛢️ خدمات التساهل</h3><div class="row"><small>رقم الفاتورة</small><span>${E(i.no)}</span></div><div class="row"><small>التاريخ</small><span>${i.date}</span></div><div class="row"><small>الزبون</small><b>${E(i.cname)}</b></div>`+i.items.map(x=>`<div class="row"><span>${E(x.n)}</span><span>${x.p?N(x.p):""}</span></div>`).join("")+`<div class="tot">الإجمالي: ${N(i.total)}</div><div class="row"><small>الحالة</small><b class="${i.paid?"ok":"low"}">${i.paid?"مدفوعة":"دين"}</b></div></div><div class="two"><button onclick="shareInv('${id}')">📤 مشاركة</button><button onclick="invImg('${id}')">🖼 صورة</button><button onclick="window.print()">🖨 طباعة</button></div>`)}
+function invImg(id){const i=S.inv.find(x=>x.id==id);if(!i)return;
+const W=600,H=400+i.items.length*40,c=document.createElement("canvas");c.width=W*2;c.height=H*2;const g=c.getContext("2d");g.scale(2,2);g.direction="rtl";
+const F=(n,w)=>g.font=(w||"")+" "+n+"px Tahoma,Arial,sans-serif";let y=125;
+g.fillStyle="#fff";g.fillRect(0,0,W,H);g.fillStyle="#14202b";g.fillRect(0,0,W,80);g.fillStyle="#fff";F(28,"bold");g.textAlign="center";g.fillText("خدمات التساهل",W/2,52);
+const ln=(a,b,bold,col)=>{g.fillStyle=col||"#14202b";F(20,bold?"bold":"");g.textAlign="right";g.fillText(a,W-30,y,380);g.textAlign="left";g.fillText(b,30,y);y+=40};
+ln("رقم الفاتورة",i.no);ln("التاريخ",i.date);ln("الزبون",i.cname,true);
+g.fillStyle="#c5cdd5";g.fillRect(30,y-18,W-60,2);y+=15;
+i.items.forEach(x=>ln(x.n,x.p?N(x.p):""));
+g.fillStyle="#c5cdd5";g.fillRect(30,y-18,W-60,2);y+=15;
+ln("الإجمالي",N(i.total),true);ln("الحالة",i.paid?"مدفوعة":"دين",true,i.paid?"#2e7d32":"#c62828");
+const d=atob(c.toDataURL("image/png").split(",")[1]),a=new Uint8Array(d.length);for(let k=0;k<d.length;k++)a[k]=d.charCodeAt(k);
+const f=new File([a],"invoice-"+i.no+".png",{type:"image/png"});
+if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(()=>{});else window.open(URL.createObjectURL(f))}
 function shareInv(id){const i=S.inv.find(x=>x.id==id),t=`🛢️ خدمات التساهل\nفاتورة ${i.no}\nالتاريخ: ${i.date}\nالزبون: ${i.cname}\n`+i.items.map(x=>`- ${x.n}${x.p?" : "+N(x.p):""}`).join("\n")+`\nالإجمالي: ${N(i.total)}\nالحالة: ${i.paid?"مدفوعة":"دين"}`;
 navigator.share?navigator.share({text:t}).catch(()=>{}):navigator.clipboard.writeText(t).then(()=>alert("اننسخت الفاتورة"))}
 function irow(){const d=document.createElement("div");d.className="two";d.innerHTML='<input placeholder="المادة أو الخدمة"><input type="number" placeholder="السعر">';$("ir").appendChild(d)}

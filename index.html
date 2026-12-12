@@ -18,6 +18,7 @@ label{display:block;margin-top:10px;font-size:14px;color:#33414e}.ck,.seg label{
 .sheet>button{width:100%;margin-top:12px}.sheet>.x{position:sticky;top:-16px;margin:-16px 0 8px;width:auto;display:block;background:#eef1f4;font-weight:700;z-index:2}.two{display:flex;gap:8px;margin-top:12px}.two button{flex:1}
 .row{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #e3e8ed}.tot{background:#eef1f4;padding:12px;border-radius:12px;margin:8px 0;font-weight:700}
 .login{max-width:340px;margin:18vh auto;padding:16px}.login button{width:100%;margin-top:14px}h3{margin:10px 0 6px}
+#bt{display:block;padding:4px 12px 0;font-size:12px}.bk{display:flex;gap:6px;padding:8px 8px 0}.bk button{flex:1;padding:9px 6px;font-size:13px}.bk .b{margin-right:4px}
 @media print{body>*:not(#m){display:none!important}#m{position:static;background:none;display:block}.sheet{max-height:none;overflow:visible;border-radius:0;padding:0}.sheet button,.two{display:none}}
 </style></head><body>
 <div id="app"></div><div id="m" onclick="if(event.target==this)X()"></div>
@@ -30,7 +31,7 @@ const CFG={apiKey:"AIzaSyC1JuNAwO74sc-2ORiflAZI7bnK3c0Khik",authDomain:"al-tasah
 const OWNERS=["essam@shop.com"]; // إيميل صاحب الورشة (حروف صغيرة)
 firebase.initializeApp(CFG);const auth=firebase.auth(),db=firebase.firestore(),FV=firebase.firestore.FieldValue;
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
-const S={stock:[],cust:[],debts:[],svc:[],inv:[],tab:"cust",q:"",owner:false,user:null};let un=[],RE=null;
+const S={stock:[],cust:[],debts:[],svc:[],inv:[],tr:[],pend:{},ready:{},tab:"cust",q:"",owner:false,user:null};let un=[],RE=null;
 const $=i=>document.getElementById(i),app=$("app"),col=n=>db.collection(n);
 const E=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const N=n=>Number(n||0).toLocaleString("en")+" د.ع";
@@ -42,10 +43,10 @@ function M(h,re){$("m").innerHTML=`<div class="sheet"><button class="x" onclick=
 function X(){$("m").className="";RE=null}
 function loginUI(){app.innerHTML=`<div class="login"><h2>🛢️ خدمات التساهل</h2>${f("em","الإيميل","","email")}${f("pw","كلمة السر","","password")}<button class="pri" onclick="login()">دخول</button></div>`}
 function login(){auth.signInWithEmailAndPassword($("em").value.trim(),$("pw").value).catch(()=>alert("الإيميل أو كلمة السر غلط"))}
-function listen(){un.forEach(u=>u());un=[];const m={stock:"stock",cust:"customers",svc:"services",inv:"invoices"};m.debts="debts";
-Object.entries(m).forEach(([k,c])=>un.push(col(c).onSnapshot(s=>{S[k]=s.docs.map(d=>({id:d.id,...d.data()}));if(S.user&&$("list")){T();L();RE&&RE()}})))}
+function listen(){un.forEach(u=>u());un=[];S.ready={};S.pend={};const m={stock:"stock",cust:"customers",svc:"services",inv:"invoices"};m.debts="debts";if(S.owner)m.tr="trash";
+Object.entries(m).forEach(([k,c])=>un.push(col(c).onSnapshot({includeMetadataChanges:true},s=>{const ch=s.docChanges().length||!S.ready[k];S.ready[k]=1;S.pend[k]=s.metadata.hasPendingWrites;if(ch)S[k]=s.docs.map(d=>({id:d.id,...d.data()}));if(S.user&&$("list")){if(ch){T();L();RE&&RE();bkUI()}sy()}})))}
 auth.onAuthStateChanged(u=>{S.user=u;if(!u){un.forEach(x=>x());un=[];loginUI();return}S.owner=OWNERS.includes((u.email||"").toLowerCase());listen();shell()});
-function shell(){app.innerHTML=`<header><b>🛢️ خدمات التساهل</b><span>${S.owner?"صاحب الورشة":"عامل"} · <a onclick="auth.signOut()">خروج</a></span></header><nav id="nav"></nav><div class="bar"><input id="q" placeholder="بحث بالاسم أو رقم السيارة..." oninput="S.q=this.value;L()"><button id="add" onclick="addBtn()">+ إضافة</button></div><main id="list"></main>`;T();L()}
+function shell(){app.innerHTML=`<header><b>🛢️ خدمات التساهل</b><span><span id="sy"></span>${S.owner?"صاحب الورشة":"عامل"} · <a onclick="auth.signOut()">خروج</a></span></header>${S.owner?`<div class="bk"><button id="bb" onclick="backup()">💾 نسخة احتياطية</button><button onclick="trashView()">🗑 المحذوفات<i class="b" id="tc" style="display:none"></i></button></div><small id="bt"></small>`:""}<nav id="nav"></nav><div class="bar"><input id="q" placeholder="بحث بالاسم أو رقم السيارة..." oninput="S.q=this.value;L()"><button id="add" onclick="addBtn()">+ إضافة</button></div><main id="list"></main>`;T();L();sy();bkUI()}
 function T(){const low=S.stock.filter(x=>x.qty<=(x.min??5)).length,t=[["cust","👥 الزبائن"],["stock","📦 المخزن"+(low?` <i class="b">${low}</i>`:"")]];t.push(["inv","🧾 الفواتير"],["debts","💰 الديون"]);
 $("nav").innerHTML=t.map(([k,n])=>`<button class="${S.tab==k?"on":""}" onclick="S.tab='${k}';S.q='';$('q').value='';T();L()">${n}</button>`).join("")}
 function addBtn(){S.tab=="cust"?custForm():S.tab=="debts"?debtNew():S.tab=="inv"?invForm():stockForm()}
@@ -64,7 +65,7 @@ const d={name:v("n"),phone:v("p"),plate:v("pl"),car:v("car"),oil:v("oil"),size:v
 (id?col("customers").doc(id).update(d):col("customers").add({...d,stopped:false})).catch(e=>alert(e.message));X()}
 function custView(id){const c=S.cust.find(x=>x.id==id);if(!c)return X();const h=S.svc.filter(s=>s.cid==id).sort((a,b)=>b.ts-a.ts);
 M(`<h3>${E(c.name)}</h3>${c.phone?`<small>${E(c.phone)}</small>`:""}`+[["السيارة",c.car],["رقم السيارة",c.plate],["الزيت",(c.oil||"-")+" "+(c.size||"")],["لترات مع فلتر / بدون",(c.lw||0)+" / "+(c.lo||0)],["آخر تبديل",c.date],["الكيلومتر",c.km],["الفلتر بآخر مرة",c.filter?"تم تبديله":"لا"],["الدين",c.credit?"مسموح":"غير مسموح"]].map(([a,b])=>`<div class="row"><small>${a}</small><span>${E(b||"-")}</span></div>`).join("")+(bal(id)>0?`<div class="tot">عليه: ${N(bal(id))}</div>`:"")+`<button class="pri" onclick="svcForm('${id}')">+ خدمة جديدة</button><button onclick="debtView('${id}')">💰 الحساب والتسديد</button>`+(S.owner?`<button onclick="custForm('${id}')">تعديل</button><button class="del" onclick="delCust('${id}')">حذف الزبون</button>`:"")+`<h3>سجل الخدمات</h3>`+(h.map(s=>`<div class="row"><span>${s.date} · ${E(s.oil)}${s.filter?" + فلتر":""}<br><small>${E(s.km)} كم · ${s.liters} لتر</small></span><span>${N(s.price)}<br><small class="${s.paid?"ok":"low"}">${s.paid?"مدفوع":"دين"}</small></span></div>`).join("")||'<p class="e">لا توجد خدمات</p>'),()=>custView(id))}
-function delCust(id){if(bal(id)>0)return alert("عليه دين، سدّده أولاً");if(confirm("حذف الزبون؟"))col("customers").doc(id).delete(),X()}
+function delCust(id){if(bal(id)>0)return alert("عليه دين، سدّده أولاً");if(confirm("حذف الزبون؟ يروح لسلة المحذوفات وتكدر ترجعه")){toTrash("customers",id,"cust");X()}}
 function svcForm(id){const c=S.cust.find(x=>x.id==id),o=a=>a.map(x=>`<option value="${x.id}">${E(x.name)} (${x.qty} ${x.unit||(x.type=="oil"?"لتر":"حبة")})</option>`).join("");
 M(`<h3>خدمة جديدة: ${E(c.name)}</h3><div class="seg"><label><input type="radio" name="ot" value="same" checked onchange="$('oi').style.display='none'"> نفس النوع (${E(c.oil||"-")})</label><label><input type="radio" name="ot" value="new" onchange="$('oi').style.display=''"> نوع جديد</label></div><div id="oi" style="display:none">${f("on","اسم الزيت الجديد","")}${f("osz","الحجم (5W-30)","")}</div>
 <label>الزيت من المخزن (للخصم)<select id="os"><option value="">بدون خصم</option>${o(S.stock.filter(x=>x.type=="oil"))}</select></label>
@@ -118,8 +119,25 @@ b.set(col("invoices").doc(),{no,cid:c?c.id:"",cname:n,date:today(),ts,items:its,
 if(debt)b.set(col("debts").doc(),{cid:c.id,cname:n,t:"debt",amt:tot,note:"فاتورة "+no,date:today(),ts});
 b.commit().catch(e=>alert("خطأ: "+e.message));X()}
 function stockForm(id){const x=S.stock.find(s=>s.id==id)||{type:"oil"},op=(v,n)=>`<option value="${v}" ${x.type==v?"selected":""}>${n}</option>`;
-M(`<h3>${id?"تعديل صنف":"صنف جديد"}</h3><label>النوع<select id="st" onchange="$('su').value=this.value=='oil'?'لتر':'حبة'">${op("oil","زيت")+op("filter","فلتر")+op("cool","مياه راديتر")}</select></label>`+f("sn","الاسم (مثال Castrol 5W-30)",x.name)+`<label>الوحدة<select id="su">${["لتر","حبة"].map(u=>`<option ${(x.unit||(x.type=="oil"?"لتر":"حبة"))==u?"selected":""}>${u}</option>`).join("")}</select></label>`+f("sq","الكمية",x.qty,"number")+f("sm","تنبيه عند أقل من",x.min??5,"number")+`<button class="pri" onclick="saveStock('${id||""}')">حفظ</button>`+(id?`<button class="del" onclick="if(confirm('حذف الصنف؟')){col('stock').doc('${id}').delete();X()}">حذف</button>`:""))}
+M(`<h3>${id?"تعديل صنف":"صنف جديد"}</h3><label>النوع<select id="st" onchange="$('su').value=this.value=='oil'?'لتر':'حبة'">${op("oil","زيت")+op("filter","فلتر")+op("cool","مياه راديتر")}</select></label>`+f("sn","الاسم (مثال Castrol 5W-30)",x.name)+`<label>الوحدة<select id="su">${["لتر","حبة"].map(u=>`<option ${(x.unit||(x.type=="oil"?"لتر":"حبة"))==u?"selected":""}>${u}</option>`).join("")}</select></label>`+f("sq","الكمية",x.qty,"number")+f("sm","تنبيه عند أقل من",x.min??5,"number")+`<button class="pri" onclick="saveStock('${id||""}')">حفظ</button>`+(id?`<button class="del" onclick="delStock('${id}')">حذف</button>`:""))}
 function saveStock(id){const n=$("sn").value.trim();if(!n)return alert("اكتب الاسم");const d={type:$("st").value,unit:$("su").value,name:n,qty:+$("sq").value||0,min:+$("sm").value||0};(id?col("stock").doc(id).update(d):col("stock").add(d)).catch(e=>alert(e.message));X()}
+function sy(){const e=$("sy");if(!e)return;const p=Object.values(S.pend).some(Boolean),o=!navigator.onLine;e.innerHTML=(o?'<i class="b" style="background:#6b7a88">📴 بدون نت</i> ':"")+(p?'<i class="b" style="background:#f2b632;color:#14202b">⏳ غير متزامن</i> ':"")}
+addEventListener("online",sy);addEventListener("offline",sy);
+function lastBk(){try{return +localStorage.getItem("lbk")||0}catch(e){return 0}}
+function bkUI(){if(!S.owner)return;const t=$("bt"),n=$("tc"),b=$("bb");if(n){n.textContent=S.tr.length;n.style.display=S.tr.length?"":"none"}if(!t)return;const l=lastBk(),d=l?Math.floor((Date.now()-l)/864e5):-1,w=d<0||d>=7;t.className=w?"low":"";t.textContent=d<0?"ما أخذت نسخة احتياطية لحد الآن":"آخر نسخة احتياطية: "+(d?"قبل "+d+" يوم":"اليوم");b.style.background=w?"#f2b632":""}
+let BK=null,BKP=false;
+async function backup(){const b=$("bb"),ns=["customers","debts","services","invoices","stock","trash"],o={app:"al-tasahul",at:new Date().toISOString(),by:S.user.email,data:{}},get=async src=>{const r=await Promise.all(ns.map(n=>col(n).get({source:src})));ns.forEach((n,i)=>o.data[n]=r[i].docs.map(d=>({id:d.id,...d.data()})))};
+b.textContent="⏳ جاري التجهيز...";b.disabled=true;
+try{try{await get("server")}catch(e){if(!confirm("ما اكدر اوصل للسيرفر (النت ضعيف؟). النسخة ممكن تكون ناقصة. اكمل بالمحفوظ على الجهاز؟"))return;o.partial=true;await get("cache")}}
+catch(e){return alert("خطأ: "+e.message)}finally{b.textContent="💾 نسخة احتياطية";b.disabled=false}
+BK=new File([JSON.stringify(o)],"altasahul-backup-"+today()+".json",{type:"application/json"});BKP=!!o.partial;const d=o.data;
+M(`<h3>✅ النسخة جاهزة</h3><div class="tot">الزبائن: ${d.customers.length}<br>حركات الديون: ${d.debts.length}<br>الخدمات: ${d.services.length}<br>الفواتير: ${d.invoices.length}<br>أصناف المخزن: ${d.stock.length}</div>${o.partial?'<p class="e low">تنبيه: النسخة من بيانات الجهاز وممكن تكون ناقصة. كررها لما يشتغل النت.</p>':""}<button class="pri" onclick="saveBk()">📤 حفظ الملف (واتساب / ملفات)</button><small>احتفظ بالملف بمكان مضمون، مثل واتساب أو الإيميل.</small>`)}
+function saveBk(){if(!BK)return;if(!BKP){try{localStorage.setItem("lbk",Date.now())}catch(e){}bkUI()}
+if(navigator.canShare&&navigator.canShare({files:[BK]}))navigator.share({files:[BK]}).catch(()=>{});else{const a=document.createElement("a");a.href=URL.createObjectURL(BK);a.download=BK.name;document.body.appendChild(a);a.click();a.remove()}}
+function toTrash(c,id,l){const x=S[l].find(y=>y.id==id);if(!x)return;const d={...x};delete d.id;const b=db.batch();b.set(col("trash").doc(),{c,oid:id,data:d,name:x.name||"",ts:Date.now(),by:S.user.email});b.delete(col(c).doc(id));b.commit().catch(e=>alert("خطأ: "+e.message))}
+function delStock(id){if(confirm("حذف الصنف؟ يروح لسلة المحذوفات وتكدر ترجعه")){toTrash("stock",id,"stock");X()}}
+function trashView(){const a=[...S.tr].sort((x,y)=>y.ts-x.ts);M(`<h3>🗑 المحذوفات</h3>`+(a.map(t=>`<div class="row"><span><b>${E(t.name||"-")}</b><br><small>${t.c=="customers"?"زبون":"صنف مخزن"} · ${new Date(t.ts).toLocaleDateString("en-GB")}</small></span><button onclick="restore('${t.id}')">↩ استرجاع</button></div>`).join("")||'<p class="e">لا يوجد محذوفات</p>'),trashView)}
+function restore(id){const t=S.tr.find(x=>x.id==id);if(!t)return;const b=db.batch();b.set(col(t.c).doc(t.oid),t.data);b.delete(col("trash").doc(id));b.commit().catch(e=>alert("خطأ: "+e.message))}
 document.addEventListener("keydown",e=>e.key=="Escape"&&X());
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
 </script></body></html>
